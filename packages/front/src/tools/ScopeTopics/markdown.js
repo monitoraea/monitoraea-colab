@@ -4,7 +4,10 @@ const EMPTY = '_Não preenchido._';
 
 /* all the topic information, in form order, without the feed */
 export function toMarkdown(topic) {
-  const parts = [`# ${topic.title}`, `**Autor:** ${topic.authorName}`];
+  const today = new Date().toLocaleDateString('pt-BR');
+  const status = !topic.closedAt ? `Em elaboração (versão de ${today})` : topic.successors.length ? 'Encerrado' : 'Finalizado';
+
+  const parts = [`# ${topic.title}`, `**Situação:** ${status}`, `**Autor:** ${topic.authorName}`];
 
   if (topic.origins.length) {
     const label = topic.origins[0].kind === 'merge' ? 'Mesclado de' : 'Segmentado de';

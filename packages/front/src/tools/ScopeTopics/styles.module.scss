@@ -118,7 +118,17 @@
   display: flex;
 }
 
+/* author and origin, on one line (wraps only if it does not fit) */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .35rem;
+  font-size: .8rem;
+  color: #777;
+}
+
 .closed {
+  font-size: .8rem;
   padding: .5rem .75rem;
   border-radius: .5rem;
   background: #0000000d;

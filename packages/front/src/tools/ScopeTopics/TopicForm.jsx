@@ -106,6 +106,12 @@ export default function TopicForm({ id }) {
     else enqueueSnackbar('Preencha a Escala para finalizar o tópico', { variant: 'warning', anchorOrigin: snackAt });
   };
 
+  /* the file has what is saved, not what is only typed */
+  const download = () => {
+    if (dirty) enqueueSnackbar('O arquivo não inclui as alterações ainda não salvas', { variant: 'warning', anchorOrigin: snackAt });
+    downloadMarkdown(topic);
+  };
+
   const handleFinish = action => {
     _finishing(false);
     if (action === 'confirm') status.mutate('close');
@@ -138,12 +144,13 @@ export default function TopicForm({ id }) {
                       !topic.successors.length && (
                         <MenuItem key="reopen" disabled={status.isLoading} onClick={choose(() => status.mutate('reopen'))}>Reabrir</MenuItem>
                       ),
-                      <MenuItem key="download" onClick={choose(() => downloadMarkdown(topic))}>Download</MenuItem>,
+                      <MenuItem key="download" onClick={choose(download)}>Download</MenuItem>,
                     ]
                   : [
                       <MenuItem key="merge" onClick={choose(() => _transform('merge'))}>Mesclar</MenuItem>,
                       <MenuItem key="segment" onClick={choose(() => _transform('segment'))}>Segmentar</MenuItem>,
                       <MenuItem key="close" disabled={status.isLoading} onClick={choose(finish)}>Finalizar</MenuItem>,
+                      <MenuItem key="download" onClick={choose(download)}>Download</MenuItem>,
                       <MenuItem key="remove" disabled={remove.isLoading} onClick={choose(() => _removing(true))} sx={{ color: '#c0392b' }}>Excluir</MenuItem>,
                     ]}
               </Menu>
@@ -157,7 +164,6 @@ export default function TopicForm({ id }) {
           {draft && (
             <div className={styles.columns}>
               <div className={styles.form}>
-                {topic && <div>Autor: {topic.authorName}</div>}
                 {topic && <Lineage topic={topic} />}
                 <div className={styles.fields}>
                   {FIELDS.map(({ key, label, help, kind, wide, third }) => {
@@ -252,12 +258,15 @@ function Lineage({ topic }) {
 
   return (
     <>
-      {topic.origins.length > 0 && (
-        <div>
-          {topic.origins[0].kind === 'merge' ? 'Mesclado de: ' : 'Segmentado de: '}
-          {links(topic.origins)}
-        </div>
-      )}
+      <div className={styles.meta}>
+        <span>Autor: {topic.authorName}</span>
+        {topic.origins.length > 0 && (
+          <span>
+            · {topic.origins[0].kind === 'merge' ? 'Mesclado de: ' : 'Segmentado de: '}
+            {links(topic.origins)}
+          </span>
+        )}
+      </div>
       {topic.closedAt && (
         <div className={styles.closed}>
           Encerrado.{' '}
