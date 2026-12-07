@@ -3,17 +3,19 @@ import axios from 'axios';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
 import { Flow, useDorothy, useRouter } from 'dorothy-dna-react';
 import { useSnackbar } from 'notistack';
-import { Autocomplete, Chip, MenuItem, TextField } from '@mui/material';
+import { MenuItem, TextField } from '@mui/material';
 
 import { PageTitle } from '../../components/PageTitle/PageTitle';
 import ConfirmationDialog from '../../components/ConfirmationDialogAdvanced';
 
 import { SCALES, scopeCommands } from './commands';
+import { FIELDS } from './fields';
+import ChipsField from './ChipsField';
 import ScopeFeed from './ScopeFeed';
 import { MergeDialog, SegmentDialog } from './TransformDialogs';
 import styles from './styles.module.scss';
 
-const EMPTY = { title: '', description: '', tags: [], scale: '' };
+const EMPTY = Object.fromEntries(FIELDS.map(f => [f.key, f.kind === 'chips' ? [] : '']));
 const snackAt = { vertical: 'top', horizontal: 'right' };
 
 /* id: null when creating */
@@ -24,7 +26,6 @@ export default function TopicForm({ id }) {
   const queryClient = useQueryClient();
 
   const [draft, _draft] = useState(id ? null : EMPTY);
-  const [tagInput, _tagInput] = useState('');
   const [removing, _removing] = useState(false);
   const [transform, _transform] = useState(null); /* 'merge' | 'segment' */
 
@@ -35,21 +36,13 @@ export default function TopicForm({ id }) {
   });
 
   useEffect(() => {
-    if (topic) _draft({ title: topic.title, description: topic.description, tags: topic.tags, scale: topic.scale });
+    if (topic) _draft(Object.fromEntries(FIELDS.map(f => [f.key, topic[f.key]])));
   }, [topic]);
 
   const closed = !!topic?.closedAt;
   const canEdit = !closed;
   const set = (key, value) => _draft(d => ({ ...d, [key]: value }));
   const back = () => changeRoute({ tool: 'topicos' });
-
-  const addTags = (tags, raw) => [
-    ...new Set([...tags, ...raw.split(',').map(t => t.trim()).filter(Boolean)]),
-  ];
-  const commitTag = raw => {
-    _draft(d => ({ ...d, tags: addTags(d.tags, raw) }));
-    _tagInput('');
-  };
 
   const failed = e => enqueueSnackbar(e.response?.data?.error || 'Erro ao gravar o tópico!', { variant: 'error', anchorOrigin: snackAt });
   const done = message => {
@@ -61,7 +54,7 @@ export default function TopicForm({ id }) {
 
   const save = useMutation(
     () => {
-      const body = { ...draft, tags: addTags(draft.tags, tagInput), communityId: currentCommunity.id };
+      const body = { ...draft, communityId: currentCommunity.id };
       return id ? axios.put(`${server}scope_topic/${id}`, body) : axios.post(`${server}scope_topic`, body);
     },
     { onSuccess: () => done('Tópico gravado com sucesso!'), onError: failed },
@@ -100,48 +93,36 @@ export default function TopicForm({ id }) {
               <div className={styles.form}>
                 {topic && <div>Autor: {topic.authorName}</div>}
                 {topic && <Lineage topic={topic} />}
-                <TextField
-                  label="Título"
-                  value={draft.title}
-                  disabled={!canEdit}
-                  inputProps={{ maxLength: 255 }}
-                  onChange={e => set('title', e.target.value)}
-                />
-                <TextField
-                  label="Descrição"
-                  value={draft.description}
-                  disabled={!canEdit}
-                  multiline
-                  minRows={6}
-                  onChange={e => set('description', e.target.value)}
-                />
-                <Autocomplete
-                  multiple
-                  freeSolo
-                  options={[]}
-                  value={draft.tags}
-                  inputValue={tagInput}
-                  disabled={!canEdit}
-                  onChange={(_, tags) => set('tags', [...new Set(tags.map(t => t.trim()).filter(Boolean))])}
-                  onInputChange={(_, value, reason) => {
-                    if (reason === 'reset') _tagInput('');
-                    else if (value.includes(',')) commitTag(value);
-                    else _tagInput(value);
-                  }}
-                  onBlur={() => commitTag(tagInput)}
-                  renderTags={(tags, getTagProps) => tags.map((tag, index) => <Chip label={tag} {...getTagProps({ index })} key={tag} />)}
-                  renderInput={inputProps => <TextField {...inputProps} label="Tags" />}
-                />
-                <TextField
-                  select
-                  label="Escala (opcional)"
-                  value={draft.scale}
-                  disabled={!canEdit}
-                  onChange={e => set('scale', e.target.value)}
-                >
-                  <MenuItem value="">—</MenuItem>
-                  {SCALES.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
-                </TextField>
+                <div className={styles.fields}>
+                  {FIELDS.map(({ key, label, help, kind, wide, rows }) => {
+                    const common = { label, helperText: help, disabled: !canEdit };
+                    return (
+                      <div key={key} className={wide ? styles.wide : undefined}>
+                        {kind === 'chips' ? (
+                          <ChipsField {...common} value={draft[key]} onChange={value => set(key, value)} />
+                        ) : (
+                          <TextField
+                            {...common}
+                            fullWidth
+                            size="small"
+                            select={kind === 'scale'}
+                            multiline={kind === 'text'}
+                            minRows={kind === 'text' ? rows || 2 : undefined}
+                            maxRows={kind === 'text' ? 8 : undefined}
+                            inputProps={key === 'title' ? { maxLength: 255 } : undefined}
+                            value={draft[key]}
+                            onChange={e => set(key, e.target.value)}
+                          >
+                            {kind === 'scale' && [
+                              <MenuItem key="" value="">—</MenuItem>,
+                              ...SCALES.map(v => <MenuItem key={v} value={v}>{v}</MenuItem>),
+                            ]}
+                          </TextField>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
                 <div className={styles.toolbar}>
                   {canEdit && (
                     <div className={styles.actions}>

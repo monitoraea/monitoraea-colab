@@ -5,6 +5,36 @@ const { Messagery } = require('dorothy-dna-services');
 
 const SCALES = ['entidades/GTs', 'indivíduos', 'transversal', 'Não é uma questão de análise de redes'];
 
+/* requirement items: API name -> column */
+const TEXT_ITEMS = {
+  requirements: 'requirements',
+  risks: 'risks',
+  data: 'data_needs',
+  integration: 'integration',
+  security: 'security_lgpd',
+  performance: 'performance',
+};
+const ITEM_KEYS = Object.keys(TEXT_ITEMS);
+
+const COLUMNS = ['title', 'description', 'tags', 'scale', 'actors', ...Object.values(TEXT_ITEMS)];
+const params = data => ({
+  title: data.title,
+  description: data.description,
+  tags: data.tags,
+  scale: data.scale,
+  actors: data.actors,
+  ...Object.fromEntries(ITEM_KEYS.map(k => [TEXT_ITEMS[k], data[k]])),
+});
+const placeholder = c => (c === 'tags' || c === 'actors' ? `$${c}::varchar[]` : `$${c}`);
+
+const parseChips = (value, label) => {
+  const chips = Array.isArray(value)
+    ? [...new Set(value.filter(t => typeof t === 'string').map(t => t.trim()).filter(Boolean))]
+    : [];
+  if (chips.some(t => t.length > 100)) throw new HttpError(400, `${label}: máx. 100 caracteres por item`);
+  return chips;
+};
+
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -30,12 +60,16 @@ function parseTopic(body) {
   const scale = body.scale === undefined || body.scale === null || body.scale === '' ? null : body.scale;
   if (scale !== null && !SCALES.includes(scale)) throw new HttpError(400, 'Escala inválida');
 
-  const tags = Array.isArray(body.tags)
-    ? [...new Set(body.tags.filter(t => typeof t === 'string').map(t => t.trim()).filter(Boolean))]
-    : [];
-  if (tags.some(t => t.length > 100)) throw new HttpError(400, 'Tag muito longa');
+  const items = Object.fromEntries(ITEM_KEYS.map(k => [k, typeof body[k] === 'string' ? body[k] : '']));
 
-  return { title, description, scale, tags };
+  return {
+    title,
+    description,
+    scale,
+    tags: parseChips(body.tags, 'Tags'),
+    actors: parseChips(body.actors, 'Atores'),
+    ...items,
+  };
 }
 
 /* Hiding buttons is not security: every operation goes through here */
@@ -78,6 +112,13 @@ async function fetchTopics(where, replacements) {
       u.name as "authorName",
       t.tags,
       coalesce(t.scale, '') as scale,
+      t.actors,
+      t.requirements,
+      t.risks,
+      t.data_needs as data,
+      t.integration,
+      t.security_lgpd as security,
+      t.performance,
       (
         select count(*)::int from dorothy_messages m
         where trim(m.room) = 'room_c' || t.community_id || '_t' || :toolId || '_i' || t.id
@@ -135,7 +176,9 @@ function parseTitle(value) {
 /* locks the sources so that two people cannot transform the same topic at once */
 async function lockOpen(ids, communityId, transaction) {
   const rows = await select(
-    `select id, title, description, tags, scale from scope_topics
+    `select id, title, description, tags, scale, actors, requirements, risks, data_needs as data,
+       integration, security_lgpd as security, performance
+     from scope_topics
      where id in (:ids) and community_id = :communityId and "closedAt" is null
      order by id for update`,
     { replacements: { ids, communityId }, transaction },
@@ -144,14 +187,22 @@ async function lockOpen(ids, communityId, transaction) {
   return rows;
 }
 
-/* inserts the new topic, records where it came from */
-async function derive(data, sources, kind, transaction) {
-  const [{ id }] = await select(
-    `insert into scope_topics (community_id, title, description, author_id, tags, scale)
-     values ($communityId, $title, $description, $authorId, $tags::varchar[], $scale)
+function insertTopic(communityId, authorId, data, transaction) {
+  return select(
+    `insert into scope_topics (community_id, author_id, ${COLUMNS.join(', ')})
+     values ($communityId, $authorId, ${COLUMNS.map(placeholder).join(', ')})
      returning id`,
-    { bind: data, transaction },
+    { bind: { ...params(data), communityId, authorId }, transaction },
   );
+}
+
+/* texts of several topics, each under the title it came from */
+const joinTexts = (sources, key) =>
+  sources.filter(s => s[key].trim()).map(s => `— ${s.title} —\n${s[key]}`).join('\n\n');
+
+/* inserts the new topic, records where it came from */
+async function derive(communityId, authorId, data, sources, kind, transaction) {
+  const [{ id }] = await insertTopic(communityId, authorId, data, transaction);
   for (const source of sources) {
     await db.instance().query(
       `insert into scope_topic_origins (topic_id, source_id, kind) values (:id, :sourceId, :kind)`,
@@ -208,12 +259,7 @@ class Service {
     await requireScopeGroup(user, communityId);
     const data = parseTopic(body);
 
-    const [{ id }] = await select(
-      `insert into scope_topics (community_id, title, description, author_id, tags, scale)
-       values ($communityId, $title, $description, $authorId, $tags::varchar[], $scale)
-       returning id`,
-      { bind: { ...data, communityId, authorId: user.id } },
-    );
+    const [{ id }] = await insertTopic(communityId, user.id, data);
 
     return loadTopic(user, id);
   }
@@ -224,9 +270,9 @@ class Service {
 
     await db.instance().query(
       `update scope_topics
-       set title = $title, description = $description, tags = $tags::varchar[], scale = $scale, "updatedAt" = now()
+       set ${COLUMNS.map(c => `${c} = ${placeholder(c)}`).join(', ')}, "updatedAt" = now()
        where id = $id`,
-      { bind: { ...data, id: topic.id } },
+      { bind: { ...params(data), id: topic.id } },
     );
 
     return loadTopic(user, topic.id);
@@ -258,12 +304,14 @@ class Service {
       const scales = [...new Set(sources.map(s => s.scale))];
 
       const newId = await derive(
+        topic.communityId,
+        user.id,
         {
-          communityId: topic.communityId,
-          authorId: user.id,
           title,
           description: sources.map(s => `— ${s.title} —\n${s.description}`.trim()).join('\n\n'),
           tags: [...new Set(sources.flatMap(s => s.tags))],
+          actors: [...new Set(sources.flatMap(s => s.actors))],
+          ...Object.fromEntries(ITEM_KEYS.map(k => [k, joinTexts(sources, k)])),
           scale: scales.length === 1 ? scales[0] : null,
         },
         sources,
@@ -291,15 +339,8 @@ class Service {
       const [source] = await lockOpen([topic.id], topic.communityId, transaction);
       const ids = [];
       for (const title of titles) {
-        const data = {
-          communityId: topic.communityId,
-          authorId: user.id,
-          title,
-          description: source.description,
-          tags: source.tags,
-          scale: source.scale,
-        };
-        ids.push(await derive(data, [source], 'segment', transaction));
+        /* a copy of everything but the title */
+        ids.push(await derive(topic.communityId, user.id, { ...source, title }, [source], 'segment', transaction));
       }
       await close([topic.id], transaction);
       return { ids, source };

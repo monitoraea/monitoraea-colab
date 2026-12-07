@@ -238,6 +238,11 @@ Implementation:
 
 **Any member of the group can do anything in this tool**: create, edit, delete, merge, segment and propose, on any topic. `author_id` is only displayed. Outsiders get 403 and anonymous requests 401. Closed topics are read-only for everyone.
 
+## Requirement items
+
+Migration: `migrations/2.31.0/redes_am_requirements.sql`. Below "Escala": requisitos funcionais e não funcionais, riscos e limites, atores (chips), dados, integração, segurança/LGPD, desempenho. All optional. Labels and help texts live in `tools/ScopeTopics/fields.js`.
+Merge joins each text under its source title and unites atores and tags; segment copies everything except the title.
+
 ## Merge and segment (added after the first version)
 
 Migration: `migrations/2.31.0/redes_am_merge_segment.sql` (`scope_topics."closedAt"`, table `scope_topic_origins`).
