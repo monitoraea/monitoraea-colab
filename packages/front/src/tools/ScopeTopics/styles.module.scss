@@ -64,7 +64,7 @@
 
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(6, 1fr);
   align-items: start;
   gap: 1rem .75rem;
 
@@ -77,13 +77,29 @@
   grid-column: 1 / -1;
 }
 
+.half {
+  grid-column: span 3;
+}
+
+.third {
+  grid-column: span 2;
+}
+
+/* narrow screens: one field per line */
+@media (max-width: 900px) {
+  .half,
+  .third {
+    grid-column: 1 / -1;
+  }
+}
+
 /* stays in sight while the long form scrolls */
 .feed {
   position: sticky;
   top: 1rem;
-  flex: 1 1 320px;
+  flex: 1 1 280px;
   min-width: 0;
-  max-width: 520px;
+  max-width: 360px;
 }
 
 .actions {

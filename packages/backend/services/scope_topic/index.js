@@ -290,6 +290,7 @@ class Service {
 
   async close(user, id) {
     const topic = await loadOpenTopic(user, id);
+    if (!topic.scale) throw new HttpError(400, 'Preencha a Escala para finalizar o tópico');
     await close([topic.id]);
     return loadTopic(user, topic.id);
   }

@@ -100,6 +100,12 @@ export default function TopicForm({ id }) {
     action();
   };
 
+  /* the network scale is mandatory to finish a topic */
+  const finish = () => {
+    if (draft.scale) _finishing(true);
+    else enqueueSnackbar('Preencha a Escala para finalizar o tópico', { variant: 'warning', anchorOrigin: snackAt });
+  };
+
   const handleFinish = action => {
     _finishing(false);
     if (action === 'confirm') status.mutate('close');
@@ -137,7 +143,7 @@ export default function TopicForm({ id }) {
                   : [
                       <MenuItem key="merge" onClick={choose(() => _transform('merge'))}>Mesclar</MenuItem>,
                       <MenuItem key="segment" onClick={choose(() => _transform('segment'))}>Segmentar</MenuItem>,
-                      <MenuItem key="close" disabled={status.isLoading} onClick={choose(() => _finishing(true))}>Finalizar</MenuItem>,
+                      <MenuItem key="close" disabled={status.isLoading} onClick={choose(finish)}>Finalizar</MenuItem>,
                       <MenuItem key="remove" disabled={remove.isLoading} onClick={choose(() => _removing(true))} sx={{ color: '#c0392b' }}>Excluir</MenuItem>,
                     ]}
               </Menu>
@@ -154,10 +160,10 @@ export default function TopicForm({ id }) {
                 {topic && <div>Autor: {topic.authorName}</div>}
                 {topic && <Lineage topic={topic} />}
                 <div className={styles.fields}>
-                  {FIELDS.map(({ key, label, help, kind, wide, rows }) => {
+                  {FIELDS.map(({ key, label, help, kind, wide, third }) => {
                     const common = { label, helperText: help, disabled: !canEdit };
                     return (
-                      <div key={key} className={wide ? styles.wide : undefined}>
+                      <div key={key} className={wide ? styles.wide : third ? styles.third : styles.half}>
                         {kind === 'chips' ? (
                           <ChipsField {...common} value={draft[key]} onChange={value => set(key, value)} />
                         ) : (
@@ -167,8 +173,8 @@ export default function TopicForm({ id }) {
                             size="small"
                             select={kind === 'scale'}
                             multiline={kind === 'text'}
-                            minRows={kind === 'text' ? rows || 2 : undefined}
-                            maxRows={kind === 'text' ? 8 : undefined}
+                            minRows={kind === 'text' ? 8 : undefined}
+                            maxRows={kind === 'text' ? 20 : undefined}
                             inputProps={key === 'title' ? { maxLength: 255 } : undefined}
                             value={draft[key]}
                             onChange={e => set(key, e.target.value)}

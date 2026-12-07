@@ -247,7 +247,7 @@ Merge joins each text under its source title and unites atores and tags; segment
 
 - Header: "← Voltar" and an "Ações" dropdown: Mesclar, Segmentar, Finalizar, Excluir on open topics; Reabrir, Download on closed ones. Only Salvar is under the form.
 - The list shows active topics, then two collapsed groups: "Finalizados" and "Mesclados e segmentados".
-- `POST /scope_topic/:id/close` after confirmation (unsaved changes are saved first): the topic becomes read-only.
+- `POST /scope_topic/:id/close` after confirmation (unsaved changes are saved first): the topic becomes read-only. **Escala is mandatory to finish**: the UI warns and the server answers 400.
 - A closed topic offers Download, and Reabrir (`POST /:id/reopen`) only if nothing was merged or segmented from it.
 - Download builds `<title>.md` in the browser, in form order, without the feed (`tools/ScopeTopics/markdown.js`).
 

@@ -19,7 +19,7 @@ export function toMarkdown(topic) {
     if (key === 'title') continue;
     const value = topic[key];
     const text = Array.isArray(value) ? value.map(v => `- ${v}`).join('\n') : String(value || '').trim();
-    parts.push(`## ${label.replace(' (opcional)', '')}`, text || EMPTY);
+    parts.push(`## ${label}`, text || EMPTY);
   }
 
   return `${parts.join('\n\n')}\n`;
