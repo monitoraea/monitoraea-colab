@@ -162,7 +162,7 @@ async function loadOpenTopic(user, id) {
   return topic;
 }
 
-/* merged or segmented topics are history: read only */
+/* closed topics (finished, merged or segmented) are read only */
 function requireOpen(topic) {
   if (topic.closedAt) throw new HttpError(409, 'Tópico encerrado');
 }
@@ -286,6 +286,21 @@ class Service {
     await run(`delete from dorothy_following where room = :room`, { room });
     await run(`update dorothy_alerts set "canceledAt" = now() where room = :room and "canceledAt" is null`, { room });
     await run(`delete from scope_topics where id = :id`, { id: topic.id });
+  }
+
+  async close(user, id) {
+    const topic = await loadOpenTopic(user, id);
+    await close([topic.id]);
+    return loadTopic(user, topic.id);
+  }
+
+  /* only while nothing was derived from it: merged or segmented sources are history */
+  async reopen(user, id) {
+    const topic = await loadTopic(user, id);
+    if (!topic.closedAt) throw new HttpError(409, 'Tópico já está aberto');
+    if (topic.successors.length) throw new HttpError(409, 'Tópico mesclado ou segmentado não pode ser reaberto');
+    await run(`update scope_topics set "closedAt" = null, "updatedAt" = now() where id = :id`, { id: topic.id });
+    return loadTopic(user, topic.id);
   }
 
   /* any member of the group can merge or segment */

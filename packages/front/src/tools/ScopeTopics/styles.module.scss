@@ -54,6 +54,7 @@
 }
 
 .form {
+  margin-bottom: 5rem; /* keeps the last field or button clear of the bottom edge */
   flex: 2 1 520px;
   min-width: 0;
   display: flex;
@@ -98,15 +99,7 @@
 }
 
 .toolbar {
-  margin-bottom: 5rem; /* keeps the buttons clear of the bottom edge */
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: .5rem;
-}
-
-.right {
-  margin-left: auto;
 }
 
 .closed {
@@ -120,7 +113,7 @@
 }
 
 .closedSection {
-  margin-top: 2rem;
+  margin-top: 1.5rem;
   border-top: 1px solid #00000022;
 
   > button {

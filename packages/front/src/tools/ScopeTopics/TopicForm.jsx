@@ -3,13 +3,14 @@ import axios from 'axios';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
 import { Flow, useDorothy, useRouter } from 'dorothy-dna-react';
 import { useSnackbar } from 'notistack';
-import { MenuItem, TextField } from '@mui/material';
+import { Menu, MenuItem, TextField } from '@mui/material';
 
 import { PageTitle } from '../../components/PageTitle/PageTitle';
 import ConfirmationDialog from '../../components/ConfirmationDialogAdvanced';
 
 import { SCALES, scopeCommands } from './commands';
 import { FIELDS } from './fields';
+import downloadMarkdown from './markdown';
 import ChipsField from './ChipsField';
 import ScopeFeed from './ScopeFeed';
 import { MergeDialog, SegmentDialog } from './TransformDialogs';
@@ -27,6 +28,8 @@ export default function TopicForm({ id }) {
 
   const [draft, _draft] = useState(id ? null : EMPTY);
   const [removing, _removing] = useState(false);
+  const [finishing, _finishing] = useState(false);
+  const [menuAnchor, _menuAnchor] = useState(null);
   const [transform, _transform] = useState(null); /* 'merge' | 'segment' */
 
   const { data: topic, error } = useQuery(['scope_topic', id], {
@@ -72,6 +75,36 @@ export default function TopicForm({ id }) {
     changeRoute({ tool: 'topicos', params });
   };
 
+  const dirty = !!topic && !!draft && FIELDS.some(f => JSON.stringify(draft[f.key]) !== JSON.stringify(topic[f.key]));
+
+  /* finish or reopen, staying on the topic */
+  const status = useMutation(
+    async action => {
+      if (action === 'close' && dirty) await axios.put(`${server}scope_topic/${id}`, draft);
+      await axios.post(`${server}scope_topic/${id}/${action}`);
+    },
+    {
+      onSuccess: (_, action) => {
+        enqueueSnackbar(action === 'close' ? 'Tópico finalizado!' : 'Tópico reaberto!', { variant: 'success', anchorOrigin: snackAt });
+      },
+      onError: failed,
+      onSettled: () => {
+        queryClient.invalidateQueries(['scope_topic', id]);
+        queryClient.invalidateQueries('scope_topics');
+      },
+    },
+  );
+
+  const choose = action => () => {
+    _menuAnchor(null);
+    action();
+  };
+
+  const handleFinish = action => {
+    _finishing(false);
+    if (action === 'confirm') status.mutate('close');
+  };
+
   const handleRemove = action => {
     _removing(false);
     if (action === 'confirm') remove.mutate();
@@ -83,6 +116,33 @@ export default function TopicForm({ id }) {
         <PageTitle title={`${!id ? 'Adicionar' : canEdit ? 'Editar' : 'Visualizar'} tópico de escopo`} />
         <div className="page-header-buttons">
           <button className="button-outline" onClick={back}>← Voltar</button>
+          {topic && (
+            <>
+              <button
+                className="button-primary"
+                aria-haspopup="menu"
+                aria-expanded={!!menuAnchor}
+                onClick={e => _menuAnchor(e.currentTarget)}
+              >
+                Ações ▾
+              </button>
+              <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={() => _menuAnchor(null)}>
+                {closed
+                  ? [
+                      !topic.successors.length && (
+                        <MenuItem key="reopen" disabled={status.isLoading} onClick={choose(() => status.mutate('reopen'))}>Reabrir</MenuItem>
+                      ),
+                      <MenuItem key="download" onClick={choose(() => downloadMarkdown(topic))}>Download</MenuItem>,
+                    ]
+                  : [
+                      <MenuItem key="merge" onClick={choose(() => _transform('merge'))}>Mesclar</MenuItem>,
+                      <MenuItem key="segment" onClick={choose(() => _transform('segment'))}>Segmentar</MenuItem>,
+                      <MenuItem key="close" disabled={status.isLoading} onClick={choose(() => _finishing(true))}>Finalizar</MenuItem>,
+                      <MenuItem key="remove" disabled={remove.isLoading} onClick={choose(() => _removing(true))} sx={{ color: '#c0392b' }}>Excluir</MenuItem>,
+                    ]}
+              </Menu>
+            </>
+          )}
         </div>
       </div>
       <div className="page-content">
@@ -123,20 +183,11 @@ export default function TopicForm({ id }) {
                     );
                   })}
                 </div>
-                <div className={styles.toolbar}>
-                  {canEdit && (
-                    <div className={styles.actions}>
-                      <button className="button-primary" disabled={save.isLoading} onClick={() => save.mutate()}>Salvar</button>
-                      {id && <button className="button-outline" disabled={remove.isLoading} onClick={() => _removing(true)}>Excluir</button>}
-                    </div>
-                  )}
-                  {topic && !closed && (
-                    <div className={`${styles.actions} ${styles.right}`}>
-                      <button className="button-outline" onClick={() => _transform('merge')}>Mesclar</button>
-                      <button className="button-outline" onClick={() => _transform('segment')}>Segmentar</button>
-                    </div>
-                  )}
-                </div>
+                {canEdit && (
+                  <div className={styles.toolbar}>
+                    <button className="button-primary" disabled={save.isLoading} onClick={() => save.mutate()}>Salvar</button>
+                  </div>
+                )}
               </div>
               {topic && <TopicFeed topicId={String(topic.id)} readOnly={closed} />}
             </div>
@@ -157,6 +208,12 @@ export default function TopicForm({ id }) {
           onDone={() => transformed('Tópico segmentado!')}
         />
       )}
+      <ConfirmationDialog
+        open={finishing}
+        content={`Finalizar este tópico de escopo? Ele ficará somente para leitura.${dirty ? ' As alterações ainda não salvas serão gravadas.' : ''}`}
+        confirmButtonText="Finalizar"
+        onClose={handleFinish}
+      />
       <ConfirmationDialog
         open={removing}
         content="Excluir este tópico de escopo?"

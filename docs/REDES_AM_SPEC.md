@@ -243,6 +243,14 @@ Implementation:
 Migration: `migrations/2.31.0/redes_am_requirements.sql`. Below "Escala": requisitos funcionais e não funcionais, riscos e limites, atores (chips), dados, integração, segurança/LGPD, desempenho. All optional. Labels and help texts live in `tools/ScopeTopics/fields.js`.
 Merge joins each text under its source title and unites atores and tags; segment copies everything except the title.
 
+## Finish, reopen, download
+
+- Header: "← Voltar" and an "Ações" dropdown: Mesclar, Segmentar, Finalizar, Excluir on open topics; Reabrir, Download on closed ones. Only Salvar is under the form.
+- The list shows active topics, then two collapsed groups: "Finalizados" and "Mesclados e segmentados".
+- `POST /scope_topic/:id/close` after confirmation (unsaved changes are saved first): the topic becomes read-only.
+- A closed topic offers Download, and Reabrir (`POST /:id/reopen`) only if nothing was merged or segmented from it.
+- Download builds `<title>.md` in the browser, in form order, without the feed (`tools/ScopeTopics/markdown.js`).
+
 ## Merge and segment (added after the first version)
 
 Migration: `migrations/2.31.0/redes_am_merge_segment.sql` (`scope_topics."closedAt"`, table `scope_topic_origins`).

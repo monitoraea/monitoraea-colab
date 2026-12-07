@@ -7,6 +7,22 @@ import { PageTitle } from '../../components/PageTitle/PageTitle';
 
 import styles from './styles.module.scss';
 
+/* collapsed group below the active topics */
+function Group({ title, topics, card }) {
+  const [open, _open] = useState(false);
+
+  if (!topics.length) return null;
+
+  return (
+    <div className={styles.closedSection}>
+      <button type="button" aria-expanded={open} onClick={() => _open(v => !v)}>
+        {open ? '▾' : '▸'} {title} ({topics.length})
+      </button>
+      {open && <div className={styles.grid}>{topics.map(card)}</div>}
+    </div>
+  );
+}
+
 export default function TopicList() {
   const { server } = useDorothy();
   const { currentCommunity, changeRoute } = useRouter();
@@ -16,12 +32,12 @@ export default function TopicList() {
     refetchInterval: 30000,
   });
 
-  const [showClosed, _showClosed] = useState(false);
-
   const open = id => changeRoute({ tool: 'topicos', params: [String(id)] });
 
   const active = data?.filter(t => !t.closedAt) ?? [];
-  const closed = data?.filter(t => t.closedAt) ?? [];
+  /* closed: finished by someone, or replaced by the topics merged or segmented from it */
+  const finished = data?.filter(t => t.closedAt && !t.successors.length) ?? [];
+  const replaced = data?.filter(t => t.closedAt && t.successors.length) ?? [];
 
   const card = t => (
     <div key={t.id} className={`${styles.card} ${t.closedAt ? styles.closedCard : ''}`} onClick={() => open(t.id)}>
@@ -36,7 +52,7 @@ export default function TopicList() {
           </span>
         )}
       </div>
-      <div className={styles.author}>{t.authorName}{t.closedAt && ' · Encerrado'}</div>
+      <div className={styles.author}>{t.authorName}{t.closedAt && (t.successors.length ? ' · Encerrado' : ' · Finalizado')}</div>
       <p className={styles.description}>{t.description}</p>
       <button className="button-outline">Acessar</button>
     </div>
@@ -58,14 +74,8 @@ export default function TopicList() {
           {data && !data.length && <p>Nenhum tópico de escopo ainda.</p>}
           <div className={styles.grid}>{active.map(card)}</div>
           {data && data.length > 0 && !active.length && <p>Nenhum tópico ativo.</p>}
-          {closed.length > 0 && (
-            <div className={styles.closedSection}>
-              <button type="button" aria-expanded={showClosed} onClick={() => _showClosed(v => !v)}>
-                {showClosed ? '▾' : '▸'} Encerrados ({closed.length})
-              </button>
-              {showClosed && <div className={styles.grid}>{closed.map(card)}</div>}
-            </div>
-          )}
+          <Group title="Finalizados" topics={finished} card={card} />
+          <Group title="Mesclados e segmentados" topics={replaced} card={card} />
         </div>
       </div>
     </div>
