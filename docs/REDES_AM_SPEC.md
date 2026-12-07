@@ -234,6 +234,17 @@ Implementation:
 
 **Data.** react-query with keys that include the community and topic ids; invalidate after mutations. For the list use `refetchInterval: 30000`: legacy has no per-group refresh event.
 
+## Merge and segment (added after the first version)
+
+Migration: `migrations/2.31.0/redes_am_merge_segment.sql` (`scope_topics."closedAt"`, table `scope_topic_origins`).
+
+- "Mesclar" and "Segmentar" sit at the right of the form's button row. **Any group member** can use them on an open topic.
+- `POST /scope_topic/:id/merge` `{title, otherIds}`: one new topic from this one plus 1 to 20 others. Descriptions are concatenated under each source title; tags are joined; scale is kept only if all sources agree.
+- `POST /scope_topic/:id/segment` `{titles}`: 2 to 20 new topics, each with a copy of description, tags and scale.
+- Whoever acts is the author of the new topics. Each new feed starts with a single message naming the sources.
+- Sources are **closed**: readable, but no edit, delete or proposals, and no input in the feed. Plain messages go through the shared socket, so the server does not block them.
+- `/mesclar` and `/segmentar` remain proposals only.
+
 ## 7. Out of scope, and known gaps to report (do not fix silently)
 
 - The existing `gt` member and invite endpoints, which `Members` uses, appear to have no authorization (`services/gt` has no `security.js`).

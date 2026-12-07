@@ -20,7 +20,7 @@ function dayLabel(date) {
  * commands: [{ name, description, Form({ onSubmit, onCancel }) }]
  * A message starting with "/" is never published as text.
  */
-export default function ScopeFeed({ notifications, hasMore, onMore, onSend, loading, sending, commands }) {
+export default function ScopeFeed({ notifications, hasMore, onMore, onSend, loading, sending, commands, readOnly }) {
   const [message, _message] = useState('');
   const [active, _active] = useState(null);
   const [selected, _selected] = useState(0);
@@ -201,6 +201,9 @@ export default function ScopeFeed({ notifications, hasMore, onMore, onSend, load
         )}
       </div>
 
+      {readOnly ? (
+        <div className={styles.footer}>Tópico encerrado: não recebe novas mensagens.</div>
+      ) : (
       <div className={styles.footer}>
         {unknown && <div className={styles.error} role="alert">Comando desconhecido</div>}
 
@@ -251,6 +254,7 @@ export default function ScopeFeed({ notifications, hasMore, onMore, onSend, load
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

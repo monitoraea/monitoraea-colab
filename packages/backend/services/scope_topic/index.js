@@ -84,11 +84,22 @@ async function fetchTopics(where, replacements) {
         and m."deletedAt" is null
       ) as "postCount",
       t."createdAt",
-      t."updatedAt"
+      t."updatedAt",
+      t."closedAt",
+      (
+        select coalesce(json_agg(json_build_object('id', s.id, 'title', s.title, 'kind', o.kind) order by s.id), '[]'::json)
+        from scope_topic_origins o inner join scope_topics s on s.id = o.source_id
+        where o.topic_id = t.id
+      ) as origins,
+      (
+        select coalesce(json_agg(json_build_object('id', d.id, 'title', d.title, 'kind', o.kind) order by d.id), '[]'::json)
+        from scope_topic_origins o inner join scope_topics d on d.id = o.topic_id
+        where o.source_id = t.id
+      ) as successors
     from scope_topics t
     left join dorothy_users u on u.id = t.author_id
     where ${where}
-    order by t."createdAt" desc, t.id desc
+    order by (t."closedAt" is not null), t."createdAt" desc, t.id desc
     `,
     { replacements: { ...replacements, toolId } },
   );
@@ -106,7 +117,69 @@ async function loadTopic(user, id) {
 async function loadOwnTopic(user, id) {
   const topic = await loadTopic(user, id);
   if (topic.authorId !== user.id) throw new HttpError(403, 'Só o autor pode alterar o tópico');
+  requireOpen(topic);
   return topic;
+}
+
+/* merged or segmented topics are history: read only */
+function requireOpen(topic) {
+  if (topic.closedAt) throw new HttpError(409, 'Tópico encerrado');
+}
+
+function parseTitle(value) {
+  const title = typeof value === 'string' ? value.trim() : '';
+  if (!title || title.length > 255) throw new HttpError(400, 'Título obrigatório (máx. 255 caracteres)');
+  return title;
+}
+
+/* locks the sources so that two people cannot transform the same topic at once */
+async function lockOpen(ids, communityId, transaction) {
+  const rows = await select(
+    `select id, title, description, tags, scale from scope_topics
+     where id in (:ids) and community_id = :communityId and "closedAt" is null
+     order by id for update`,
+    { replacements: { ids, communityId }, transaction },
+  );
+  if (rows.length !== ids.length) throw new HttpError(409, 'Algum dos tópicos não existe ou já foi encerrado');
+  return rows;
+}
+
+/* inserts the new topic, records where it came from */
+async function derive(data, sources, kind, transaction) {
+  const [{ id }] = await select(
+    `insert into scope_topics (community_id, title, description, author_id, tags, scale)
+     values ($communityId, $title, $description, $authorId, $tags::varchar[], $scale)
+     returning id`,
+    { bind: data, transaction },
+  );
+  for (const source of sources) {
+    await db.instance().query(
+      `insert into scope_topic_origins (topic_id, source_id, kind) values (:id, :sourceId, :kind)`,
+      { replacements: { id, sourceId: source.id, kind }, transaction },
+    );
+  }
+  return id;
+}
+
+const close = (ids, transaction) =>
+  db.instance().query(`update scope_topics set "closedAt" = now(), "updatedAt" = now() where id in (:ids)`, {
+    replacements: { ids },
+    transaction,
+  });
+
+/* the only message of a new topic's feed */
+async function announce(user, communityId, topicId, event, text, sources) {
+  await Messagery.sendNotification(
+    { id: user.id },
+    roomName(communityId, await getToolId(), topicId),
+    {
+      content: { event, text, authorName: user.name, sources: sources.map(({ id, title }) => ({ id, title })) },
+      userId: user.id,
+      tool: { type: 'native', element: 'ScopeProposalNotification' },
+    },
+    [],
+    false,
+  );
 }
 
 class Service {
@@ -124,7 +197,7 @@ class Service {
   async siblings(user, id) {
     const topic = await loadTopic(user, id);
     return select(
-      `select id, title from scope_topics where community_id = :communityId and id <> :id order by title`,
+      `select id, title from scope_topics where community_id = :communityId and id <> :id and "closedAt" is null order by title`,
       { replacements: { communityId: topic.communityId, id: topic.id } },
     );
   }
@@ -169,16 +242,87 @@ class Service {
     await run(`delete from scope_topics where id = :id`, { id: topic.id });
   }
 
+  /* any member of the group can merge or segment */
+  async merge(user, id, body) {
+    const topic = await loadTopic(user, id);
+    requireOpen(topic);
+    const title = parseTitle(body.title);
+    const others = Array.isArray(body.otherIds) ? body.otherIds.map(parseId) : [];
+    const ids = [...new Set([topic.id, ...others])];
+    if (ids.length < 2 || ids.length > 21) throw new HttpError(400, 'Escolha de 1 a 20 tópicos para mesclar');
+
+    const { newId, sources } = await db.instance().transaction(async transaction => {
+      const sources = await lockOpen(ids, topic.communityId, transaction);
+      /* the topic where the merge started comes first */
+      sources.sort((a, b) => (b.id === topic.id) - (a.id === topic.id));
+      const scales = [...new Set(sources.map(s => s.scale))];
+
+      const newId = await derive(
+        {
+          communityId: topic.communityId,
+          authorId: user.id,
+          title,
+          description: sources.map(s => `— ${s.title} —\n${s.description}`.trim()).join('\n\n'),
+          tags: [...new Set(sources.flatMap(s => s.tags))],
+          scale: scales.length === 1 ? scales[0] : null,
+        },
+        sources,
+        'merge',
+        transaction,
+      );
+      await close(ids, transaction);
+      return { newId, sources };
+    });
+
+    const list = sources.map(s => `"${s.title}"`).join(', ');
+    await announce(user, topic.communityId, newId, 'merge', `Este tópico foi criado pela mesclagem de: ${list}`, sources);
+
+    return { id: newId };
+  }
+
+  async segment(user, id, body) {
+    const topic = await loadTopic(user, id);
+    requireOpen(topic);
+    const titles = Array.isArray(body.titles) ? body.titles.map(parseTitle) : [];
+    if (titles.length < 2 || titles.length > 20 || new Set(titles).size !== titles.length)
+      throw new HttpError(400, 'Informe de 2 a 20 títulos diferentes');
+
+    const { ids, source } = await db.instance().transaction(async transaction => {
+      const [source] = await lockOpen([topic.id], topic.communityId, transaction);
+      const ids = [];
+      for (const title of titles) {
+        const data = {
+          communityId: topic.communityId,
+          authorId: user.id,
+          title,
+          description: source.description,
+          tags: source.tags,
+          scale: source.scale,
+        };
+        ids.push(await derive(data, [source], 'segment', transaction));
+      }
+      await close([topic.id], transaction);
+      return { ids, source };
+    });
+
+    for (const newId of ids) {
+      await announce(user, topic.communityId, newId, 'segment', `Este tópico foi criado pela segmentação de "${source.title}"`, [source]);
+    }
+
+    return { ids };
+  }
+
   /* Proposals are recorded in the feed and never change the topic */
   async propose(user, id, body) {
     const topic = await loadTopic(user, id);
+    requireOpen(topic);
     const { command } = body;
     const content = { command, authorName: user.name };
 
     if (command === 'mesclar') {
       const targetId = parseId(body.targetTopicId);
       const [target] = await select(
-        `select id, title from scope_topics where id = :targetId and community_id = :communityId and id <> :id`,
+        `select id, title from scope_topics where id = :targetId and community_id = :communityId and id <> :id and "closedAt" is null`,
         { replacements: { targetId, communityId: topic.communityId, id: topic.id } },
       );
       if (!target) throw new HttpError(400, 'Tópico de destino inválido');

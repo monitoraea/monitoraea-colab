@@ -33,7 +33,7 @@ export default function TopicList() {
           {data && !data.length && <p>Nenhum tópico de escopo ainda.</p>}
           <div className={styles.grid}>
             {data?.map(t => (
-              <div key={t.id} className={styles.card} onClick={() => open(t.id)}>
+              <div key={t.id} className={`${styles.card} ${t.closedAt ? styles.closedCard : ''}`} onClick={() => open(t.id)}>
                 <div className={styles.cardTitle}>
                   <span>{t.title}</span>
                   {t.postCount > 0 && (
@@ -45,7 +45,7 @@ export default function TopicList() {
                     </span>
                   )}
                 </div>
-                <div className={styles.author}>{t.authorName}</div>
+                <div className={styles.author}>{t.authorName}{t.closedAt && ' · Encerrado'}</div>
                 <p className={styles.description}>{t.description}</p>
                 <button className="button-outline">Acessar</button>
               </div>

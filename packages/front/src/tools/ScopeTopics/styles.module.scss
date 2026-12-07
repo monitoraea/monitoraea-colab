@@ -78,3 +78,24 @@
   gap: .75rem;
   padding-top: .75rem;
 }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.right {
+  margin-left: auto;
+}
+
+.closed {
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  background: #0000000d;
+}
+
+.closedCard {
+  opacity: .6;
+}

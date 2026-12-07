@@ -10,6 +10,7 @@ import ConfirmationDialog from '../../components/ConfirmationDialogAdvanced';
 
 import { SCALES, scopeCommands } from './commands';
 import ScopeFeed from './ScopeFeed';
+import { MergeDialog, SegmentDialog } from './TransformDialogs';
 import styles from './styles.module.scss';
 
 const EMPTY = { title: '', description: '', tags: [], scale: '' };
@@ -26,6 +27,7 @@ export default function TopicForm({ id }) {
   const [draft, _draft] = useState(id ? null : EMPTY);
   const [tagInput, _tagInput] = useState('');
   const [removing, _removing] = useState(false);
+  const [transform, _transform] = useState(null); /* 'merge' | 'segment' */
 
   const { data: topic, error } = useQuery(['scope_topic', id], {
     queryFn: async () => (await axios.get(`${server}scope_topic/${id}`)).data,
@@ -37,7 +39,8 @@ export default function TopicForm({ id }) {
     if (topic) _draft({ title: topic.title, description: topic.description, tags: topic.tags, scale: topic.scale });
   }, [topic]);
 
-  const isAuthor = !id || topic?.authorId === user.id;
+  const closed = !!topic?.closedAt;
+  const isAuthor = !closed && (!id || topic?.authorId === user.id);
   const set = (key, value) => _draft(d => ({ ...d, [key]: value }));
   const back = () => changeRoute({ tool: 'topicos' });
 
@@ -70,6 +73,13 @@ export default function TopicForm({ id }) {
     onError: failed,
   });
 
+  const transformed = (message, params) => {
+    enqueueSnackbar(message, { variant: 'success', anchorOrigin: snackAt });
+    queryClient.removeQueries('scope_topic');
+    queryClient.invalidateQueries('scope_topics');
+    changeRoute({ tool: 'topicos', params });
+  };
+
   const handleRemove = action => {
     _removing(false);
     if (action === 'confirm') remove.mutate();
@@ -90,6 +100,7 @@ export default function TopicForm({ id }) {
             <div className={styles.columns}>
               <div className={styles.form}>
                 {topic && <div>Autor: {topic.authorName}</div>}
+                {topic && <Lineage topic={topic} />}
                 <TextField
                   label="Título"
                   value={draft.title}
@@ -132,18 +143,40 @@ export default function TopicForm({ id }) {
                   <MenuItem value="">—</MenuItem>
                   {SCALES.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
                 </TextField>
-                {isAuthor && (
-                  <div className={styles.actions}>
-                    <button className="button-primary" disabled={save.isLoading} onClick={() => save.mutate()}>Salvar</button>
-                    {id && <button className="button-outline" disabled={remove.isLoading} onClick={() => _removing(true)}>Excluir</button>}
-                  </div>
-                )}
+                <div className={styles.toolbar}>
+                  {isAuthor && (
+                    <div className={styles.actions}>
+                      <button className="button-primary" disabled={save.isLoading} onClick={() => save.mutate()}>Salvar</button>
+                      {id && <button className="button-outline" disabled={remove.isLoading} onClick={() => _removing(true)}>Excluir</button>}
+                    </div>
+                  )}
+                  {topic && !closed && (
+                    <div className={`${styles.actions} ${styles.right}`}>
+                      <button className="button-outline" onClick={() => _transform('merge')}>Mesclar</button>
+                      <button className="button-outline" onClick={() => _transform('segment')}>Segmentar</button>
+                    </div>
+                  )}
+                </div>
               </div>
-              {topic && <TopicFeed topicId={String(topic.id)} />}
+              {topic && <TopicFeed topicId={String(topic.id)} readOnly={closed} />}
             </div>
           )}
         </div>
       </div>
+      {topic && transform === 'merge' && (
+        <MergeDialog
+          topic={topic}
+          onClose={() => _transform(null)}
+          onDone={newId => transformed('Tópicos mesclados!', [String(newId)])}
+        />
+      )}
+      {topic && transform === 'segment' && (
+        <SegmentDialog
+          topic={topic}
+          onClose={() => _transform(null)}
+          onDone={() => transformed('Tópico segmentado!')}
+        />
+      )}
       <ConfirmationDialog
         open={removing}
         content="Excluir este tópico de escopo?"
@@ -154,7 +187,50 @@ export default function TopicForm({ id }) {
   );
 }
 
-function TopicFeed({ topicId }) {
+/* where the topic came from and what it turned into */
+function Lineage({ topic }) {
+  const { changeRoute } = useRouter();
+
+  const links = list =>
+    list.map((t, i) => (
+      <span key={t.id}>
+        {i > 0 && ', '}
+        <a
+          href="#"
+          onClick={e => {
+            e.preventDefault();
+            changeRoute({ tool: 'topicos', params: [String(t.id)] });
+          }}
+        >
+          {t.title}
+        </a>
+      </span>
+    ));
+
+  return (
+    <>
+      {topic.origins.length > 0 && (
+        <div>
+          {topic.origins[0].kind === 'merge' ? 'Mesclado de: ' : 'Segmentado de: '}
+          {links(topic.origins)}
+        </div>
+      )}
+      {topic.closedAt && (
+        <div className={styles.closed}>
+          Encerrado.{' '}
+          {topic.successors.length > 0 && (
+            <>
+              {topic.successors[0].kind === 'merge' ? 'Mesclado em: ' : 'Segmentado em: '}
+              {links(topic.successors)}
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function TopicFeed({ topicId, readOnly }) {
   const { currentCommunity, currentTool } = useRouter();
 
   const room = `room_c${currentCommunity.id}_t${currentTool?.id}_i${topicId}`;
@@ -166,7 +242,7 @@ function TopicFeed({ topicId }) {
     <div className={styles.feed}>
       {/* Flow picks its room only on mount: the key is required */}
       <Flow key={room} item={topicId} isCommunity={true}>
-        <ScopeFeed commands={commands} />
+        <ScopeFeed commands={commands} readOnly={readOnly} />
       </Flow>
     </div>
   );

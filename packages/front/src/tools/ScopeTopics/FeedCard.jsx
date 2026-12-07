@@ -12,9 +12,9 @@ export default function FeedCard({ data }) {
   const command = COMMAND_STYLES[content.command];
   const name = data.user_name || content.authorName || 'Usuário';
 
-  const openTarget = e => {
+  const open = id => e => {
     e.preventDefault();
-    changeRoute({ tool: 'topicos', params: [String(content.targetTopicId)] });
+    changeRoute({ tool: 'topicos', params: [String(id)] });
   };
 
   return (
@@ -35,12 +35,17 @@ export default function FeedCard({ data }) {
               {command.icon} /{content.command} — {command.label}
             </div>
             <div className={styles.text}>
-              {content.command === 'mesclar' ? <a href="#" onClick={openTarget}>{content.text}</a> : content.text}
+              {content.command === 'mesclar' ? <a href="#" onClick={open(content.targetTopicId)}>{content.text}</a> : content.text}
             </div>
           </div>
         ) : (
           <div className={styles.text}>{content.text}</div>
         )}
+        {content.sources?.map(s => (
+          <div key={s.id}>
+            <a href="#" onClick={open(s.id)}>{s.title}</a>
+          </div>
+        ))}
       </div>
     </div>
   );
