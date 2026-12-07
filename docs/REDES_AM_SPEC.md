@@ -234,6 +234,10 @@ Implementation:
 
 **Data.** react-query with keys that include the community and topic ids; invalidate after mutations. For the list use `refetchInterval: 30000`: legacy has no per-group refresh event.
 
+## Permissions (replaces the author-only rules above)
+
+**Any member of the group can do anything in this tool**: create, edit, delete, merge, segment and propose, on any topic. `author_id` is only displayed. Outsiders get 403 and anonymous requests 401. Closed topics are read-only for everyone.
+
 ## Merge and segment (added after the first version)
 
 Migration: `migrations/2.31.0/redes_am_merge_segment.sql` (`scope_topics."closedAt"`, table `scope_topic_origins`).

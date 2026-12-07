@@ -114,9 +114,9 @@ async function loadTopic(user, id) {
   return topic;
 }
 
-async function loadOwnTopic(user, id) {
+/* any member of the group can change any open topic */
+async function loadOpenTopic(user, id) {
   const topic = await loadTopic(user, id);
-  if (topic.authorId !== user.id) throw new HttpError(403, 'Só o autor pode alterar o tópico');
   requireOpen(topic);
   return topic;
 }
@@ -219,7 +219,7 @@ class Service {
   }
 
   async update(user, id, body) {
-    const topic = await loadOwnTopic(user, id);
+    const topic = await loadOpenTopic(user, id);
     const data = parseTopic(body);
 
     await db.instance().query(
@@ -233,7 +233,7 @@ class Service {
   }
 
   async remove(user, id) {
-    const topic = await loadOwnTopic(user, id);
+    const topic = await loadOpenTopic(user, id);
     const room = roomName(topic.communityId, await getToolId(), topic.id);
 
     await run(`update dorothy_messages set "deletedAt" = now() where room = :room and "deletedAt" is null`, { room });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
-import { Flow, useDorothy, useRouter, useUser } from 'dorothy-dna-react';
+import { Flow, useDorothy, useRouter } from 'dorothy-dna-react';
 import { useSnackbar } from 'notistack';
 import { Autocomplete, Chip, MenuItem, TextField } from '@mui/material';
 
@@ -19,7 +19,6 @@ const snackAt = { vertical: 'top', horizontal: 'right' };
 /* id: null when creating */
 export default function TopicForm({ id }) {
   const { server } = useDorothy();
-  const { user } = useUser();
   const { currentCommunity, changeRoute } = useRouter();
   const { enqueueSnackbar } = useSnackbar();
   const queryClient = useQueryClient();
@@ -40,7 +39,7 @@ export default function TopicForm({ id }) {
   }, [topic]);
 
   const closed = !!topic?.closedAt;
-  const isAuthor = !closed && (!id || topic?.authorId === user.id);
+  const canEdit = !closed;
   const set = (key, value) => _draft(d => ({ ...d, [key]: value }));
   const back = () => changeRoute({ tool: 'topicos' });
 
@@ -88,7 +87,7 @@ export default function TopicForm({ id }) {
   return (
     <div className="page width-limiter">
       <div className="page-header">
-        <PageTitle title={`${!id ? 'Adicionar' : isAuthor ? 'Editar' : 'Visualizar'} tópico de escopo`} />
+        <PageTitle title={`${!id ? 'Adicionar' : canEdit ? 'Editar' : 'Visualizar'} tópico de escopo`} />
         <div className="page-header-buttons">
           <button className="button-outline" onClick={back}>← Voltar</button>
         </div>
@@ -104,14 +103,14 @@ export default function TopicForm({ id }) {
                 <TextField
                   label="Título"
                   value={draft.title}
-                  disabled={!isAuthor}
+                  disabled={!canEdit}
                   inputProps={{ maxLength: 255 }}
                   onChange={e => set('title', e.target.value)}
                 />
                 <TextField
                   label="Descrição"
                   value={draft.description}
-                  disabled={!isAuthor}
+                  disabled={!canEdit}
                   multiline
                   minRows={6}
                   onChange={e => set('description', e.target.value)}
@@ -122,7 +121,7 @@ export default function TopicForm({ id }) {
                   options={[]}
                   value={draft.tags}
                   inputValue={tagInput}
-                  disabled={!isAuthor}
+                  disabled={!canEdit}
                   onChange={(_, tags) => set('tags', [...new Set(tags.map(t => t.trim()).filter(Boolean))])}
                   onInputChange={(_, value, reason) => {
                     if (reason === 'reset') _tagInput('');
@@ -137,14 +136,14 @@ export default function TopicForm({ id }) {
                   select
                   label="Escala (opcional)"
                   value={draft.scale}
-                  disabled={!isAuthor}
+                  disabled={!canEdit}
                   onChange={e => set('scale', e.target.value)}
                 >
                   <MenuItem value="">—</MenuItem>
                   {SCALES.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
                 </TextField>
                 <div className={styles.toolbar}>
-                  {isAuthor && (
+                  {canEdit && (
                     <div className={styles.actions}>
                       <button className="button-primary" disabled={save.isLoading} onClick={() => save.mutate()}>Salvar</button>
                       {id && <button className="button-outline" disabled={remove.isLoading} onClick={() => _removing(true)}>Excluir</button>}
