@@ -122,7 +122,7 @@ Create `services/scope_topic/{index.js,routes.js}` and add `'scope_topic'` to `s
 | `GET /scope_topic?community=:id` | member | list, newest first |
 | `GET /scope_topic/:id` | member | one topic |
 | `GET /scope_topic/:id/siblings` | member | `[{id,title}]` of the same group, by title |
-| `POST /scope_topic` `{communityId,title,description,tags,scale}` | member | 201; author follows the topic feed |
+| `POST /scope_topic` `{communityId,title,description,tags,scale}` | member | 201 |
 | `PUT /scope_topic/:id` | author | updated topic |
 | `DELETE /scope_topic/:id` | author | 204; removes the feed |
 | `POST /scope_topic/:id/proposal` `{command,...}` | member | posts a proposal in the feed |
@@ -153,9 +153,10 @@ Write the checks directly in the routes or service. `SecurityManager.check` answ
 - Never interpolate input into SQL. For arrays use `bind` with `$tags::varchar[]` (the `toPGArray` helper breaks on commas).
 
 ### Feed per topic
+The topic feed has **no following and no alerts**: this is a temporary tool.
 Dorothy rooms already support items: `room_c<communityId>_t<toolId>_i<topicId>`. Get `toolId` from `dorothy_tools where element = 'ScopeTopics'`.
+- Room columns are `char(20)`. With a 4-digit community id and a 2-digit tool id, topic ids fit only up to 9999.
 - `postCount`: messages where `trim(room)` is that room and `"deletedAt" is null`.
-- Follow on create: insert into `dorothy_following("userId", room, "communityId")`, as `gt.addMember` does.
 - On delete: soft-delete the messages, remove following rows, cancel alerts (`canceledAt`) for the room.
 
 ### Proposals (`/mesclar`, `/escala`, `/segmentar`)
@@ -192,13 +193,12 @@ Routing by `params`:
 **Feed** (existing topics only), beside the form and stacked on narrow screens:
 ```jsx
 <Flow key={topicId} item={String(topicId)} isCommunity={true}>
-  <FlowRenderer />
+  <ScopeFeed />
 </Flow>
 ```
 - `item` must be a string. `key` is required: `Flow` picks its room only on mount.
-- "Seguindo" switch: copy from `Agora` (`GET user/:id/following/:room`, `PUT user/:id/follow` with `{room, following: 1|0, communityId}`). Include the room in the react-query key.
 - `/mesclar`, `/escala` and `/segmentar` are **commands typed in the feed input**, not buttons elsewhere on the screen. See "Feed commands" below.
-- `ScopeProposalNotification`: model it on `ParticipationNotification.jsx`; show author, date, text, and for `mesclar` a link: `changeRoute({ tool: 'topicos', params: [String(targetTopicId)] })`.
+- `ScopeProposalNotification`: re-exports `FeedCard`; show author, date, text, and for `mesclar` a link: `changeRoute({ tool: 'topicos', params: [String(targetTopicId)] })`.
 
 ### Feed commands
 
@@ -222,13 +222,13 @@ Rules:
 - Text typed after the command name is ignored; the form collects the input.
 
 Implementation:
-- Add an **optional** `commands` prop to `components/FlowRenderer`: `[{ name, description, Form }]`, where `Form` gets `{ onSubmit(input), onCancel }`. Without the prop, behaviour must be exactly as today (`Agora` uses this component).
-- Keep the menu logic generic in `FlowRenderer`. Keep the three commands and their forms in `tools/ScopeTopics/commands.jsx`.
-- `Flow` clones its child and keeps the child's own props, so pass them directly:
+- The topic feed has its own renderer, `tools/ScopeTopics/ScopeFeed.jsx`, modelled on the CAS `FeedPanel`: bordered panel, "Feed" header, chat-style list (oldest at top, opens at the end, follows new messages unless the reader scrolled up, then shows "Novas mensagens ↓"; older pages load on scroll up; day separators), growing input where Enter sends and Shift+Enter breaks the line. The shared `components/FlowRenderer` is **not** changed.
+- Messages and proposals are drawn by `FeedCard.jsx`; command colours and icons are in `commandStyles.js`.
+- `Flow` clones its child and keeps the child's own props:
 
 ```jsx
-<Flow key={topicId} item={String(topicId)} isCommunity={true}>
-  <FlowRenderer commands={scopeCommands(topicId)} />
+<Flow key={room} item={topicId} isCommunity={true}>
+  <ScopeFeed commands={scopeCommands(topicId)} />
 </Flow>
 ```
 
@@ -252,7 +252,7 @@ Implementation:
 3. Create, edit and delete a topic; reload keeps the URL and data.
 4. Second member: can read and post, cannot edit or delete (also with `curl`: 403).
 5. Non-member and no token: 403 and 401 on every endpoint.
-6. Feed posts stay within their topic; the follower gets an alert, and clicking it opens the topic.
+6. Feed posts stay within their topic.
 7. Each command, by mouse and by keyboard: the proposal appears live for both users and leaves the topic unchanged. Unknown `/xyz` is not published. In "conversa", typing `/` behaves as before.
 8. Creating a group of another type still works (sequence check).
 9. `npm run build` in `packages/front` succeeds.

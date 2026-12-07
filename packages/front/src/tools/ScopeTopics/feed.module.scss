@@ -1,0 +1,210 @@
+@use '../../sass/theme/app_variables' as *;
+
+$border: #e2e2e8;
+
+.panel {
+  height: 520px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: white;
+  border: 1px solid #c9c9d3;
+  border-radius: 8px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid $border;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.list {
+  height: 100%;
+  overflow-y: auto;
+  overflow-anchor: none; /* the position is kept by the component */
+  overscroll-behavior: contain;
+}
+
+.loading {
+  margin: 0;
+  padding: 8px;
+  text-align: center;
+  color: #777;
+}
+
+.day {
+  padding: 10px 0 2px;
+  text-align: center;
+  font-size: .75rem;
+  color: #999;
+}
+
+.unseen {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: $primary;
+  color: white;
+  box-shadow: 0 2px 8px #00000033;
+  cursor: pointer;
+}
+
+.empty {
+  margin: 0;
+  padding: 32px 20px;
+  text-align: center;
+  color: #777;
+}
+
+.card {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid $border;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.time {
+  flex-shrink: 0;
+  font-size: .75rem;
+  color: #999;
+}
+
+.text {
+  margin-top: 4px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.proposal {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-left: 4px solid;
+  border-radius: 8px;
+}
+
+.proposalTitle {
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.footer {
+  position: relative;
+  padding: 10px 14px;
+  border-top: 1px solid $border;
+}
+
+.error {
+  margin-bottom: 8px;
+  font-size: .85rem;
+  color: #c0392b;
+}
+
+.menu {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: white;
+  border: 1px solid #c9c9d3;
+  border-radius: 8px;
+  box-shadow: 0 -4px 16px #0000001f;
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &[aria-selected='true'] {
+      background: #0000000d;
+    }
+  }
+
+  small {
+    color: #777;
+  }
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+
+  textarea {
+    flex: 1;
+    min-width: 0;
+    min-height: 34px;
+    max-height: 120px;
+    box-sizing: border-box;
+    resize: none;
+    padding: 6px 10px;
+    line-height: 20px;
+    border: 1px solid #c9c9d3;
+    border-radius: 8px;
+    font-family: $font-family;
+  }
+
+  button {
+    flex-shrink: 0;
+    height: 34px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 8px;
+    background: $primary;
+    color: white;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: .45;
+      cursor: default;
+    }
+  }
+}

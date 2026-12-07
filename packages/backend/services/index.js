@@ -49,4 +49,5 @@ module.exports = [
   'risco',
   'territorial',
   'formacoes',
+  'scope_topic',
 ];

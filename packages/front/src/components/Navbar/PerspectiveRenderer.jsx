@@ -15,6 +15,7 @@ const logos = {
     'ciea': 'colegiados',
     'ppea': 'ppea',
     'cne': 'centros/núcleos/equipamentos',
+    'redes_am': 'redes.a&m',
 }
 
 export default function perspectiveRenderer({ perspectives, community }) {

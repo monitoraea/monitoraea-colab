@@ -103,6 +103,7 @@ class Service {
             when TRIM(dc.type) = 'project' then 'Projeto'
             when TRIM(dc.type) = 'commission' then 'Colegiado'
             when TRIM(dc.type) = 'cne' then 'Centro/Núcleo/Equipamento'
+            when TRIM(dc.type) = 'redes_am' then 'Redes.A&M'
             else 'Facilitador'
           end as "typeName",
           dc.descriptor_json->'title' as "name",

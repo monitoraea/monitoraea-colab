@@ -13,6 +13,7 @@ const mapPerspective = {
     6: ['Iniciativas Não Governamentais'],
     7: ['Educom&Clima'],
     8: ['Territorial'],
+    9: ['Redes.A&M'],
 }
 
 export default function Home() {

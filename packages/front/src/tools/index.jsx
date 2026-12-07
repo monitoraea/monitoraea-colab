@@ -23,6 +23,8 @@ const tools = {
   DashboardParticipation: lazy(() => import('./DashboardParticipation')),
   UmbrellaPanel: lazy(() => import('./UmbrellaPanel')),
   Atuacao: lazy(() => import('./Atuacao')),
+  ScopeTopics: lazy(() => import('./ScopeTopics')),
+  ScopeProposalNotification: lazy(() => import('./notifications/ScopeProposalNotification')),
 
   HelpNotification: lazy(() => import('./notifications/HelpNotification')),
   NewOrganizationNotification: lazy(() => import('./notifications/NewOrganizationNotification')),
