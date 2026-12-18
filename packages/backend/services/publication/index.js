@@ -33,7 +33,7 @@ class Service {
       from publicacoes p
       inner join publicacoes_tipos pt on pt.id = p.tipo_id
       ${applyWhere(where)}
-      order by p.categoria_id, p."year" desc
+      order by p.categoria_id, p."year" desc, p."createdAt" desc
         `, {
       type: Sequelize.QueryTypes.SELECT,
       replacements,
