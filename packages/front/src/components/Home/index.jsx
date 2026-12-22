@@ -13,7 +13,18 @@ const mapPerspective = {
     6: ['Iniciativas Não Governamentais'],
     7: ['Educom&Clima'],
     8: ['Territorial'],
-    9: ['Redes.A&M'],
+}
+
+/* groups that are not tied to a perspective number: identified by their type, the same on every environment */
+const byAlias = {
+    redes_am: { label: 'Redes.A&M', color: 'redes_am' },
+}
+
+const look = (c) => {
+    const special = byAlias[String(c.alias).trim()];
+    if (special) return special;
+    const perspective = c.descriptor_json.perspective;
+    return { label: mapPerspective[perspective]?.[0] ?? '', color: `color_${perspective}` };
 }
 
 export default function Home() {
@@ -42,9 +53,9 @@ export default function Home() {
             {!!membership && membership.map(c =>
                 <div className={styles.cada} key={c.id} onClick={()=>handleCommunityChange(c.id)}>
 
-                    <div className={`${styles.ball} ${styles[`color_${c.descriptor_json.perspective}`]}`}></div>
+                    <div className={`${styles.ball} ${styles[look(c).color]}`}></div>
 
-                    <div className={`${styles.tag} ${styles[`color_${c.descriptor_json.perspective}`]}`}>{mapPerspective[c.descriptor_json.perspective][0]}</div>
+                    <div className={`${styles.tag} ${styles[look(c).color]}`}>{look(c).label}</div>
 
                     <div className={styles.title}>{c.descriptor_json.title}</div>
 

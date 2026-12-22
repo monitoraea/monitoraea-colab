@@ -7,7 +7,7 @@ $color_4: #5ce1e6;
 $color_5: #f9ad23;
 $color_7: #ccc;
 $color_8: #a36a3b;
-$color_9: #1b9e8a;
+$color_redes_am: #1b9e8a;
 
 .home {
     display: flex;
@@ -53,7 +53,7 @@ $color_9: #1b9e8a;
             &.color_5 { background-color: $color_5; }
             &.color_7 { background-color: $color_7; }
             &.color_8 { background-color: $color_8; }
-            &.color_9 { background-color: $color_9; }
+            &.redes_am { background-color: $color_redes_am; }
         }
 
         .tag {
@@ -72,7 +72,7 @@ $color_9: #1b9e8a;
             &.color_5 { border-color: $color_5; }
             &.color_7 { border-color: $color_7; }
             &.color_8 { border-color: $color_8; }
-            &.color_9 { border-color: $color_9; }
+            &.redes_am { border-color: $color_redes_am; }
         }
 
         .title {
